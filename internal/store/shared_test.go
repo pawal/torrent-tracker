@@ -77,7 +77,7 @@ func TestSharedAddressesSkipsNonTrackers(t *testing.T) {
 	if _, err := s.SetParked(ctx, parked.ID, true, "parking address", base); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveTracker(ctx, "gone.example.com", false); err != nil {
+	if err := s.RemoveTracker(ctx, "gone.example.com", false, base); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetControl(ctx, "canary.example.com", true); err != nil {

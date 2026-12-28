@@ -358,7 +358,7 @@ func TestNetworkSummariesCountOnlyListedTrackers(t *testing.T) {
 	must(t, s.PutIPInfo(ctx, IPInfo{IP: "1.1.1.1", Family: 4, ASN: 13335, Org: "Cloudflare", RIR: "arin", Country: "US"}, base))
 	must(t, s.PutIPInfo(ctx, IPInfo{IP: "1.1.1.2", Family: 4, ASN: 13335, Org: "Cloudflare", RIR: "arin", Country: "US"}, base))
 
-	must(t, s.RemoveTracker(ctx, "gone.example.com", false))
+	must(t, s.RemoveTracker(ctx, "gone.example.com", false, base))
 
 	listed, err := s.ListTrackerViews(ctx, false)
 	if err != nil {

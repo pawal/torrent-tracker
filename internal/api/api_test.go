@@ -507,7 +507,7 @@ func TestDisabledTrackerPageStillRenders(t *testing.T) {
 	h, st := testServer(t)
 	seed(t, st)
 
-	if err := st.RemoveTracker(t.Context(), "b.example.com", false); err != nil {
+	if err := st.RemoveTracker(t.Context(), "b.example.com", false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	if rec := get(t, h, "/t/b.example.com"); rec.Code != http.StatusOK {

@@ -455,7 +455,7 @@ func cmdRemove(ctx context.Context, st *store.Store, _ *slog.Logger, args []stri
 
 	for _, raw := range fs.Args() {
 		host := hostArg(raw)
-		if err := st.RemoveTracker(ctx, host, *purge); err != nil {
+		if err := st.RemoveTracker(ctx, host, *purge, time.Now().UTC()); err != nil {
 			fmt.Fprintf(os.Stderr, "%v\n", err)
 			continue
 		}
@@ -707,7 +707,7 @@ func cmdParked(ctx context.Context, st *store.Store, _ *slog.Logger, args []stri
 		return nil
 	}
 	for _, t := range parked {
-		if err := st.RemoveTracker(ctx, t.Name, false); err != nil {
+		if err := st.RemoveTracker(ctx, t.Name, false, time.Now().UTC()); err != nil {
 			fmt.Fprintf(os.Stderr, "%v\n", err)
 			continue
 		}

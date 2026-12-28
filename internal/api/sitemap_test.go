@@ -155,7 +155,7 @@ func TestSitemapOmitsRemovedTrackers(t *testing.T) {
 	h, st := testServer(t)
 	seed(t, st)
 
-	if err := st.RemoveTracker(t.Context(), "b.example.com", false); err != nil {
+	if err := st.RemoveTracker(t.Context(), "b.example.com", false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	body := get(t, h, "/sitemap.xml").Body.String()

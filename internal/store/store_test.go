@@ -197,7 +197,7 @@ func TestRemoveTrackerKeepsHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.RemoveTracker(ctx, "a.example.com", false); err != nil {
+	if err := s.RemoveTracker(ctx, "a.example.com", false, base); err != nil {
 		t.Fatal(err)
 	}
 
@@ -238,7 +238,7 @@ func TestRemoveTrackerPurge(t *testing.T) {
 	if err := s.ApplyPlan(ctx, tr.ID, plan, base); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveTracker(ctx, "a.example.com", true); err != nil {
+	if err := s.RemoveTracker(ctx, "a.example.com", true, base); err != nil {
 		t.Fatal(err)
 	}
 
@@ -451,7 +451,7 @@ func TestReAddingClearsTheFailingStreak(t *testing.T) {
 	ctx := t.Context()
 	tr := mustAdd(t, s, "a.example.com")
 	fails(t, s, tr.ID, base, StatusNXDomain)
-	must(t, s.RemoveTracker(ctx, "a.example.com", false))
+	must(t, s.RemoveTracker(ctx, "a.example.com", false, base))
 
 	// A re-imported name starts its month over rather than being retired again
 	// on the next pass.
@@ -467,9 +467,77 @@ func TestReAddingClearsTheFailingStreak(t *testing.T) {
 	}
 }
 
+// Disabling a name used to leave its probe and address intervals open. Added
+// back, it was retired again on the next pass by the month of silence it had
+// already been retired for, and the gap nobody watched counted as uptime.
+func TestDisablingClosesTheOpenIntervals(t *testing.T) {
+	month := 30 * 24 * time.Hour
+	now := base.Add(month + time.Hour)
+
+	for _, tt := range []struct {
+		name    string
+		disable func(*testing.T, *Store)
+		until   time.Time
+	}{
+		{"removed", func(t *testing.T, s *Store) {
+			must(t, s.RemoveTracker(t.Context(), "a.example.com", false, now))
+		}, now},
+		{"retired", func(t *testing.T, s *Store) {
+			got, err := s.RetireStale(t.Context(), now.Add(-month), now)
+			if err != nil || len(got) != 1 {
+				t.Fatalf("retired %v (err %v), want the one name", got, err)
+			}
+		}, now},
+		// A database from before the fix, where only the flag moved. The last
+		// check is all that is known about when the measuring stopped.
+		{"migrated", func(t *testing.T, s *Store) {
+			_, err := s.db.Exec(`UPDATE trackers SET enabled = 0`)
+			must(t, err)
+			sql, err := migrationFS.ReadFile("migrations/0015_close_disabled.sql")
+			must(t, err)
+			_, err = s.db.Exec(string(sql))
+			must(t, err)
+		}, base.Add(time.Hour)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := testStore(t)
+			ctx := t.Context()
+			id, endpoint := withEndpoint(t, s, "a.example.com", base, "http", 80)
+			apply(t, s, id, base, adds("1.2.3.4")...)
+			dead := verdict("1.2.3.4", ProbeDead, base)
+			dead.CheckedAt = base.Add(time.Hour)
+			probeRun(t, s, endpoint, base.Add(time.Hour), dead)
+			_, _, err := s.SetReach(ctx, id, ReachDead, "", base)
+			must(t, err)
+
+			tt.disable(t, s)
+
+			if open, _ := s.ProbesFor(ctx, id); len(open) != 0 {
+				t.Errorf("%d probes still open", len(open))
+			}
+			if open, _ := s.ActiveRecords(ctx, id); len(open) != 0 {
+				t.Errorf("%d addresses still active", len(open))
+			}
+			if all, _ := s.RecordsFor(ctx, id); len(all) != 1 {
+				t.Errorf("%d address records kept, want 1", len(all))
+			}
+			closed, _ := s.ProbeHistoryFor(ctx, id, base)
+			if len(closed) != 1 || !closed[0].Until.Equal(tt.until) {
+				t.Errorf("history = %+v, want one interval ending %v", closed, tt.until)
+			}
+
+			_, _, err = s.AddTracker(ctx, "a.example.com", "list.txt", now)
+			must(t, err)
+			if again, err := s.RetireStale(ctx, now.Add(-month), now); err != nil || len(again) != 0 {
+				t.Errorf("re-added name retired again: %v (err %v)", again, err)
+			}
+		})
+	}
+}
+
 func TestRemoveMissingTracker(t *testing.T) {
 	s := testStore(t)
-	err := s.RemoveTracker(t.Context(), "nope.example.com", false)
+	err := s.RemoveTracker(t.Context(), "nope.example.com", false, base)
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("err = %v, want ErrNotFound", err)
 	}

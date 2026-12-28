@@ -440,7 +440,7 @@ func TestTrackerListSeparatesWhatIsNotATracker(t *testing.T) {
 		t.Fatal(err)
 	}
 	retired := add("retired.example.com")
-	if err := st.RemoveTracker(ctx, retired.Name, false); err != nil {
+	if err := st.RemoveTracker(ctx, retired.Name, false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 

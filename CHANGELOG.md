@@ -8,6 +8,8 @@ versioning](https://semver.org/).
 ### Fixed
 
 - A web page starting with "d" no longer counts as a live tracker.
+- Removed and retired names no longer count as live, and adding one back no
+  longer retires it again.
 - A failed network lookup keeps the old data and is retried after a day.
 ### Security
 

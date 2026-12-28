@@ -103,12 +103,47 @@ func (s *Store) AddTracker(ctx context.Context, name, source string, now time.Ti
 
 // RemoveTracker disables a tracker, keeping its history. With purge it and all
 // its history are deleted outright.
-func (s *Store) RemoveTracker(ctx context.Context, name string, purge bool) error {
-	q := `UPDATE trackers SET enabled = 0 WHERE name = ?`
+func (s *Store) RemoveTracker(ctx context.Context, name string, purge bool, now time.Time) error {
 	if purge {
-		q = `DELETE FROM trackers WHERE name = ?`
+		return s.execOne(ctx, name, `DELETE FROM trackers WHERE name = ?`, name)
 	}
-	return s.execOne(ctx, name, q, name)
+	t, err := s.TrackerByName(ctx, name)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := disable(ctx, tx, t.ID, now); err != nil {
+		return fmt.Errorf("disable %s: %w", name, err)
+	}
+	return tx.Commit()
+}
+
+// disable stops collecting a name and closes its open intervals, so time spent
+// unwatched counts as neither uptime nor silence.
+func disable(ctx context.Context, tx *sql.Tx, trackerID int64, now time.Time) error {
+	ts := fmtTime(now)
+	for _, stmt := range []struct {
+		q    string
+		args []any
+	}{
+		{`INSERT INTO probe_history (endpoint_id, ip, family, result, reason, misses, since, until)
+			SELECT endpoint_id, ip, family, result, reason, misses, since, ? FROM probes
+			WHERE since < ? AND endpoint_id IN (SELECT id FROM endpoints WHERE tracker_id = ?)`,
+			[]any{ts, ts, trackerID}},
+		{`DELETE FROM probes WHERE endpoint_id IN (SELECT id FROM endpoints WHERE tracker_id = ?)`,
+			[]any{trackerID}},
+		{`UPDATE ip_records SET active = 0 WHERE tracker_id = ? AND active = 1`, []any{trackerID}},
+		{`UPDATE trackers SET enabled = 0 WHERE id = ?`, []any{trackerID}},
+	} {
+		if _, err := tx.ExecContext(ctx, stmt.q, stmt.args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // RetireReason is why a name was dropped from collection. Both are "it has
@@ -199,7 +234,7 @@ func (s *Store) RetireStale(ctx context.Context, cutoff, now time.Time) ([]Retir
 
 	ts := fmtTime(now)
 	for _, r := range stale {
-		if _, err := tx.ExecContext(ctx, `UPDATE trackers SET enabled = 0 WHERE id = ?`, r.ID); err != nil {
+		if err := disable(ctx, tx, r.ID, now); err != nil {
 			return nil, fmt.Errorf("retire %s: %w", r.Name, err)
 		}
 		if err := insertChangeNullIP(ctx, tx, r.ID, ts, ChangeTrackerRetired, r.detail(now)); err != nil {

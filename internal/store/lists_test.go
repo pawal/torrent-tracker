@@ -76,7 +76,7 @@ func TestListEndpointsExcludesNonTrackers(t *testing.T) {
 	if _, err := s.SetBEP34(ctx, denyID, "BITTORRENT", true, base); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveTracker(ctx, "gone.example.com", false); err != nil {
+	if err := s.RemoveTracker(ctx, "gone.example.com", false, base); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetControl(ctx, "canary.example.com", true); err != nil {

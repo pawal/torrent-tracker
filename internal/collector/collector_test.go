@@ -241,7 +241,7 @@ func TestRunOnceSkipsDisabledTrackers(t *testing.T) {
 
 	addTracker(t, st, "a.example.com")
 	addTracker(t, st, "b.example.com")
-	if err := st.RemoveTracker(ctx, "b.example.com", false); err != nil {
+	if err := st.RemoveTracker(ctx, "b.example.com", false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 

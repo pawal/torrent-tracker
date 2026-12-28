@@ -152,7 +152,7 @@ func decode(b []byte) (any, []byte, error) {
 		if err != nil || n < 0 {
 			return nil, nil, errBencode
 		}
-		if colon+1+n > len(b) {
+		if n > len(b)-colon-1 {
 			return nil, nil, errTruncated
 		}
 		return string(b[colon+1 : colon+1+n]), b[colon+1+n:], nil

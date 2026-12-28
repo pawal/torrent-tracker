@@ -120,6 +120,21 @@ func TestSignatureIsBounded(t *testing.T) {
 	}
 }
 
+// The length prefix is the tracker's to choose. One near the integer limit used
+// to overflow the bounds check and panic, which took the whole daemon down.
+func TestSignatureSurvivesAHugeLengthPrefix(t *testing.T) {
+	for _, body := range []string{
+		"d9223372036854775807:x",
+		"d5:files9223372036854775807:x",
+		"d3:ab",
+	} {
+		signature([]byte(body))
+	}
+	if v, rest, err := decode([]byte("2:ab")); v != "ab" || len(rest) != 0 || err != nil {
+		t.Errorf("decode(2:ab) = %v, %q, %v; a string filling the buffer is whole", v, rest, err)
+	}
+}
+
 // Control characters in a reply must not end up in the column, the change feed
 // or the page.
 func TestSignatureStripsControlCharacters(t *testing.T) {

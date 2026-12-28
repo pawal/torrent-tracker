@@ -7,6 +7,7 @@ versioning](https://semver.org/).
 
 ### Security
 
+- A tracker's reply can no longer crash the daemon.
 - Built with Go 1.27.5, past four advisories in `net/http` and
   `encoding/json` (GO-2026-7038, -7049, -7051, -7052).
 

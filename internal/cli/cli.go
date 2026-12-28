@@ -595,22 +595,10 @@ func cmdChanges(ctx context.Context, st *store.Store, _ *slog.Logger, args []str
 	return nil
 }
 
-// describe renders a change in the +/- style of the original Perl report.
+// describe puts the tracker's name behind the sign the feed text opens with.
 func describe(c store.Change) string {
-	switch c.Type {
-	case store.ChangeIPAdded:
-		return fmt.Sprintf("+ %s %s", c.Tracker, c.IP)
-	case store.ChangeIPRemoved:
-		return fmt.Sprintf("- %s %s", c.Tracker, c.IP)
-	case store.ChangeStatusChanged:
-		return fmt.Sprintf("! %s %s", c.Tracker, c.Detail)
-	case store.ChangeTrackerAdded:
-		return fmt.Sprintf("* %s added (%s)", c.Tracker, c.Detail)
-	case store.ChangeTrackerRetired:
-		return fmt.Sprintf("* %s retired (%s)", c.Tracker, c.Detail)
-	default:
-		return fmt.Sprintf("? %s %s %s", c.Tracker, c.Type, c.Detail)
-	}
+	sign, what, _ := strings.Cut(api.DescribeChange(c), " ")
+	return sign + " " + c.Tracker + " " + what
 }
 
 func cmdSources(_ context.Context, _ *store.Store, _ *slog.Logger, _ []string) error {

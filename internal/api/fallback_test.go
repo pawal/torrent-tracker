@@ -230,8 +230,8 @@ func TestDescribeChange(t *testing.T) {
 		{store.Change{Type: store.ChangeBEP34Added, Detail: "BITTORRENT UDP:1337"}, "~ publishes BITTORRENT UDP:1337"},
 		{store.Change{Type: "invented_later", Detail: "why"}, "? invented_later why"},
 	} {
-		if got := describeChange(c.change); got != c.want {
-			t.Errorf("describeChange(%q) = %q, want %q", c.change.Type, got, c.want)
+		if got := DescribeChange(c.change); got != c.want {
+			t.Errorf("DescribeChange(%q) = %q, want %q", c.change.Type, got, c.want)
 		}
 	}
 }

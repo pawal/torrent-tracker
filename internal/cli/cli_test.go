@@ -376,6 +376,17 @@ func TestDescribe(t *testing.T) {
 			store.Change{Type: store.ChangeTrackerAdded, Tracker: "a.example.com", Detail: "list.txt"},
 			"* a.example.com added (list.txt)",
 		},
+		// These fell through to "unknown type", which left the prefix out.
+		{
+			"prefix removed",
+			store.Change{Type: store.ChangePrefixRemoved, Tracker: "a.example.com", IP: "2001:db8::/48"},
+			"- a.example.com 2001:db8::/48 (prefix)",
+		},
+		{
+			"stopped answering",
+			store.Change{Type: store.ChangeTrackerDown, Tracker: "a.example.com", Detail: "timed out"},
+			"v a.example.com stopped answering — timed out",
+		},
 		{
 			"unknown type",
 			store.Change{Type: "weird", Tracker: "a.example.com", Detail: "x"},

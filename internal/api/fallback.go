@@ -266,7 +266,7 @@ func collapseChanges(changes []store.Change, minRun int) []feedRow {
 		g := churnGroup(c.Type)
 		k := key{c.TrackerID, g}
 		if g == "" || counts[k] < minRun {
-			rows = append(rows, feedRow{c.Tracker, c.ObservedAt, describeChange(c)})
+			rows = append(rows, feedRow{c.Tracker, c.ObservedAt, DescribeChange(c)})
 			continue
 		}
 		if seen[k] {
@@ -845,9 +845,9 @@ func describeEvidence(k prober.Kind) string {
 	return "-"
 }
 
-// describeChange renders a feed entry the way the original Perl report did:
+// DescribeChange renders a feed entry the way the original Perl report did:
 // a sign and a reason. Mirrors describe in web/src/lib/api.js.
-func describeChange(c store.Change) string {
+func DescribeChange(c store.Change) string {
 	switch c.Type {
 	case store.ChangeIPAdded:
 		return "+ " + c.IP

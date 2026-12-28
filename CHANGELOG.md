@@ -3,12 +3,19 @@
 Notable changes per release. Versions follow [semantic
 versioning](https://semver.org/).
 
-## Unreleased
+## 1.3.1 — 2026-12-29
+
+A critical advisory in Vite, which builds the frontend. trackerd itself is not
+affected.
 
 ### Security
 
 - Vite 8.4.6 in the frontend build, past a critical advisory in its dev server
-  (GHSA-p4f5-76q4-ffq7). The bundle was never affected.
+  (GHSA-p4f5-76q4-ffq7).
+
+### Upgrading
+
+Nothing to change in the unit or the proxy.
 
 ## 1.3.0 — 2026-12-29
 

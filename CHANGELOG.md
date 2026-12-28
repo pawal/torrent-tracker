@@ -11,6 +11,8 @@ versioning](https://semver.org/).
 - Removed and retired names no longer count as live, and adding one back no
   longer retires it again.
 - A failed network lookup keeps the old data and is retried after a day.
+- `enrich --all` refreshes every address, not only stale ones.
+
 ### Security
 
 - A tracker's reply can no longer crash the daemon.

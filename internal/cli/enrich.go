@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"time"
 
@@ -91,7 +92,7 @@ func (ef *enrichFlags) build(st *store.Store, res resolver.Resolver, log *slog.L
 
 func cmdEnrich(ctx context.Context, st *store.Store, log *slog.Logger, args []string) error {
 	fs := flag.NewFlagSet("enrich", flag.ContinueOnError)
-	all := fs.Bool("all", false, "re-enrich every address, ignoring --enrich-max-age")
+	all := fs.Bool("all", false, "re-enrich every address, ignoring --enrich-max-age and --enrich-batch")
 	var (
 		ef enrichFlags
 		rf resolverFlags
@@ -102,7 +103,8 @@ func cmdEnrich(ctx context.Context, st *store.Store, log *slog.Logger, args []st
 		return err
 	}
 	if *all {
-		ef.maxAge = 0
+		// Zero would mean unset, and the enricher's own defaults.
+		ef.maxAge, ef.batch = time.Nanosecond, math.MaxInt
 	}
 
 	res, err := rf.resolver()

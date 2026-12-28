@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -499,6 +500,45 @@ func markParked(t *testing.T, db, name string) {
 	}
 	if _, err := st.SetParked(t.Context(), tr.ID, true, "parking", time.Now().UTC()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// --all used to set the age limit to zero, which reads as unset, so it skipped
+// every address looked up within the default 30 days. It also stopped at the
+// 250 one ordinary pass is allowed.
+//
+// The resolver is a closed port, so every lookup fails at once: what counts is
+// how many addresses were considered.
+func TestEnrichAllIgnoresAgeAndBatch(t *testing.T) {
+	db := tempDB(t)
+	st, err := store.Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	tr, _, err := st.AddTracker(t.Context(), "a.example.com", "test", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := store.Plan{Status: store.StatusOK}
+	for i := range 300 {
+		ip := fmt.Sprintf("192.0.%d.%d", 2+i/200, 1+i%200)
+		plan.Actions = append(plan.Actions, store.Action{IP: ip, Family: 4, Kind: store.ActionAdd})
+		if err := st.PutIPInfo(t.Context(), store.IPInfo{IP: ip, Family: 4, ASN: 1}, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.ApplyPlan(t.Context(), tr.ID, plan, now); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+
+	args := []string{"enrich", "--rdap=false", "--resolver", "127.0.0.1:1", "--enrich-workers", "32"}
+	if _, out := run(t, db, args...); !strings.Contains(out, "0 addresses considered") {
+		t.Errorf("plain enrich looked fresh addresses up again:\n%s", out)
+	}
+	if _, out := run(t, db, append(args, "--all")...); !strings.Contains(out, "300 addresses considered") {
+		t.Errorf("--all did not consider all 300:\n%s", out)
 	}
 }
 

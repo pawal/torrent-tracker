@@ -3,6 +3,17 @@
 Notable changes per release. Versions follow [semantic
 versioning](https://semver.org/).
 
+## Unreleased
+
+### Security
+
+- Built with Go 1.27.5, past four advisories in `net/http` and
+  `encoding/json` (GO-2026-7038, -7049, -7051, -7052).
+
+### Upgrading
+
+Building from source needs Go 1.27.5.
+
 ## 1.2.3 — 2026-11-23
 
 Two standard-library advisories published since 1.2.2 cover Go 1.27.2, which

@@ -20,7 +20,7 @@ import (
 	"github.com/pawal/torrent-tracker/internal/version"
 )
 
-// Sources are the well-known public tracker lists, usable with Fetch.
+// Sources are the well-known public tracker lists, usable with FetchEndpoints.
 var Sources = map[string]string{
 	"ngosang":    "https://raw.githubusercontent.com/ngosang/trackerslist/master/trackers_all.txt",
 	"xiu2":       "https://raw.githubusercontent.com/XIU2/TrackersListCollection/master/all.txt",
@@ -167,16 +167,6 @@ func ParseEndpoints(r io.Reader) (eps []Endpoint, skipped []string, err error) {
 	return eps, skipped, nil
 }
 
-// Parse extracts the unique, sorted set of trackable hostnames from a list of
-// announce URLs.
-func Parse(r io.Reader) (hosts []string, skipped []string, err error) {
-	eps, skipped, err := ParseEndpoints(r)
-	if err != nil {
-		return nil, skipped, err
-	}
-	return Hosts(eps), skipped, nil
-}
-
 // Hosts reduces endpoints to their unique, sorted hostnames. The endpoints are
 // already sorted by host, so one pass suffices.
 func Hosts(eps []Endpoint) []string {
@@ -189,15 +179,6 @@ func Hosts(eps []Endpoint) []string {
 	return hosts
 }
 
-// ParseFile reads announce URLs from a file on disk.
-func ParseFile(path string) (hosts []string, skipped []string, err error) {
-	eps, skipped, err := ParseEndpointsFile(path)
-	if err != nil {
-		return nil, skipped, err
-	}
-	return Hosts(eps), skipped, nil
-}
-
 // ParseEndpointsFile reads announce endpoints from a file on disk.
 func ParseEndpointsFile(path string) (eps []Endpoint, skipped []string, err error) {
 	f, err := os.Open(path)
@@ -208,17 +189,8 @@ func ParseEndpointsFile(path string) (eps []Endpoint, skipped []string, err erro
 	return ParseEndpoints(f)
 }
 
-// Fetch downloads a tracker list. src may be a URL or one of the keys in
-// Sources.
-func Fetch(ctx context.Context, src string) (hosts []string, skipped []string, err error) {
-	eps, skipped, err := FetchEndpoints(ctx, src)
-	if err != nil {
-		return nil, skipped, err
-	}
-	return Hosts(eps), skipped, nil
-}
-
-// FetchEndpoints downloads a tracker list and keeps the announce endpoints.
+// FetchEndpoints downloads the announce endpoints of a tracker list. src may be a
+// URL or one of the keys in Sources.
 func FetchEndpoints(ctx context.Context, src string) (eps []Endpoint, skipped []string, err error) {
 	target := src
 	if u, ok := Sources[src]; ok {

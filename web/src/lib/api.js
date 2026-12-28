@@ -25,7 +25,6 @@ export const getChanges = (limit = 200, sinceDays = 0) => {
     : ''
   return get(`/api/changes?limit=${limit}${since}`)
 }
-export const getRuns = (limit = 10) => get(`/api/runs?limit=${limit}`)
 export const getNetworks = (limit = 20) => get(`/api/networks?limit=${limit}`)
 export const getVersion = () => get('/api/version')
 

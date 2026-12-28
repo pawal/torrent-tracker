@@ -139,30 +139,6 @@ func TestInfoEmpty(t *testing.T) {
 	}
 }
 
-func TestInfoDescribe(t *testing.T) {
-	tests := []struct {
-		name string
-		in   Info
-		want string
-	}{
-		{"full", Info{ASN: 13335, Org: "Cloudflare, Inc.", RIR: "arin", Country: "US"},
-			"AS13335 Cloudflare, Inc. (arin, US)"},
-		{"as name fallback", Info{ASN: 24940, ASName: "HETZNER-AS", RIR: "ripencc"},
-			"AS24940 HETZNER-AS (ripencc)"},
-		{"network name fallback", Info{NetworkName: "SOME-NET", Country: "NL"},
-			"SOME-NET (NL)"},
-		{"asn only", Info{ASN: 64500}, "AS64500"},
-		{"nothing", Info{}, ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.in.Describe(); got != tt.want {
-				t.Errorf("Describe() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestTimeout(t *testing.T) {
 	slow := &stubProvider{name: "slow", delay: 500 * time.Millisecond, info: Info{ASN: 1}}
 	wrapped := Timeout{Provider: slow, Limit: 20 * time.Millisecond}

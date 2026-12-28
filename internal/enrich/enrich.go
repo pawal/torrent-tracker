@@ -7,8 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/netip"
-	"strconv"
-	"strings"
 	"time"
 )
 
@@ -115,44 +113,6 @@ func (c *Chain) Lookup(ctx context.Context, ip netip.Addr) (Info, error) {
 		return info, errors.Join(errs...)
 	}
 	return info, nil
-}
-
-// Describe renders the network placement for a log line or the change feed,
-// e.g. "AS13335 Cloudflare, Inc. (arin, US)".
-func (i Info) Describe() string {
-	var b strings.Builder
-	if i.ASN != 0 {
-		b.WriteString("AS")
-		b.WriteString(strconv.Itoa(i.ASN))
-	}
-	holder := i.Org
-	if holder == "" {
-		holder = i.ASName
-	}
-	if holder == "" {
-		holder = i.NetworkName
-	}
-	if holder != "" {
-		if b.Len() > 0 {
-			b.WriteString(" ")
-		}
-		b.WriteString(holder)
-	}
-
-	var meta []string
-	if i.RIR != "" {
-		meta = append(meta, i.RIR)
-	}
-	if i.Country != "" {
-		meta = append(meta, i.Country)
-	}
-	if len(meta) > 0 {
-		if b.Len() > 0 {
-			b.WriteString(" ")
-		}
-		b.WriteString("(" + strings.Join(meta, ", ") + ")")
-	}
-	return b.String()
 }
 
 // Timeout wraps a provider with a per-lookup deadline so one slow registry

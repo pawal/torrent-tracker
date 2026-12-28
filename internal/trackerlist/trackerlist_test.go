@@ -178,12 +178,13 @@ udp://tracker.example.i2p:6969/announce
 not a url at all
 `
 
-func TestParse(t *testing.T) {
-	hosts, skipped, err := Parse(strings.NewReader(sample))
+func TestParseEndpoints(t *testing.T) {
+	eps, skipped, err := ParseEndpoints(strings.NewReader(sample))
 	if err != nil {
-		t.Fatalf("Parse: %v", err)
+		t.Fatalf("ParseEndpoints: %v", err)
 	}
 
+	hosts := Hosts(eps)
 	want := []string{"other.example.org", "tracker.example.com"}
 	if len(hosts) != len(want) {
 		t.Fatalf("hosts = %v, want %v", hosts, want)
@@ -199,35 +200,35 @@ func TestParse(t *testing.T) {
 	}
 }
 
-func TestParseEmpty(t *testing.T) {
-	hosts, skipped, err := Parse(strings.NewReader("\n\n#only a comment\n"))
+func TestParseEndpointsEmpty(t *testing.T) {
+	eps, skipped, err := ParseEndpoints(strings.NewReader("\n\n#only a comment\n"))
 	if err != nil {
-		t.Fatalf("Parse: %v", err)
+		t.Fatalf("ParseEndpoints: %v", err)
 	}
-	if len(hosts) != 0 || len(skipped) != 0 {
-		t.Errorf("got hosts=%v skipped=%v, want both empty", hosts, skipped)
+	if len(eps) != 0 || len(skipped) != 0 {
+		t.Errorf("got endpoints=%v skipped=%v, want both empty", eps, skipped)
 	}
 }
 
-func TestParseFile(t *testing.T) {
+func TestParseEndpointsFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "list.txt")
 	if err := os.WriteFile(path, []byte(sample), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	hosts, _, err := ParseFile(path)
+	eps, _, err := ParseEndpointsFile(path)
 	if err != nil {
-		t.Fatalf("ParseFile: %v", err)
+		t.Fatalf("ParseEndpointsFile: %v", err)
 	}
-	if len(hosts) != 2 {
-		t.Errorf("got %d hosts, want 2", len(hosts))
+	if len(eps) != 3 {
+		t.Errorf("got %d endpoints, want 3", len(eps))
 	}
 
-	if _, _, err := ParseFile(filepath.Join(t.TempDir(), "missing.txt")); err == nil {
-		t.Error("ParseFile on a missing file should fail")
+	if _, _, err := ParseEndpointsFile(filepath.Join(t.TempDir(), "missing.txt")); err == nil {
+		t.Error("ParseEndpointsFile on a missing file should fail")
 	}
 }
 
-func TestFetch(t *testing.T) {
+func TestFetchEndpoints(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/bad" {
 			http.Error(w, "nope", http.StatusInternalServerError)
@@ -237,16 +238,16 @@ func TestFetch(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	hosts, _, err := Fetch(context.Background(), srv.URL)
+	eps, _, err := FetchEndpoints(context.Background(), srv.URL)
 	if err != nil {
-		t.Fatalf("Fetch: %v", err)
+		t.Fatalf("FetchEndpoints: %v", err)
 	}
-	if len(hosts) != 2 {
-		t.Errorf("got %d hosts, want 2", len(hosts))
+	if len(eps) != 3 {
+		t.Errorf("got %d endpoints, want 3", len(eps))
 	}
 
-	if _, _, err := Fetch(context.Background(), srv.URL+"/bad"); err == nil {
-		t.Error("Fetch should fail on a 500 response")
+	if _, _, err := FetchEndpoints(context.Background(), srv.URL+"/bad"); err == nil {
+		t.Error("FetchEndpoints should fail on a 500 response")
 	}
 }
 

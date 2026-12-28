@@ -250,12 +250,6 @@ func (s *Store) IPInfoForTracker(ctx context.Context, trackerID int64) (map[stri
 	return out, nil
 }
 
-// AllIPInfo returns placement for every currently active address, keyed by
-// address, for the list view.
-func (s *Store) AllIPInfo(ctx context.Context) (map[string]IPInfo, error) {
-	return s.ipInfoBy(ctx, `WHERE i.ip IN (SELECT ip FROM ip_records WHERE active = 1)`)
-}
-
 // PrefixMap returns the prefix each enriched address sits in.
 func (s *Store) PrefixMap(ctx context.Context) (map[string]string, error) {
 	out := map[string]string{}

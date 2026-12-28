@@ -752,10 +752,3 @@ func (s *Store) ProbeTargets(ctx context.Context) ([]ProbeTarget, error) {
 	}
 	return out, nil
 }
-
-// CountEndpoints reports how many announce endpoints are on record.
-func (s *Store) CountEndpoints(ctx context.Context) (int, error) {
-	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM endpoints`).Scan(&n)
-	return n, err
-}

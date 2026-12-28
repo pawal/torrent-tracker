@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -376,10 +377,21 @@ func (p *Prober) runJobs(ctx context.Context, jobs []probeJob, prev map[probeKey
 	return probes, nil
 }
 
+// cgnat is the shared address space of RFC 6598, private in all but name.
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+// internal reports an address on this host or its own network. A name's owner
+// chooses its addresses, so probing these would publish what listens there.
+func internal(ip string) bool {
+	addr, err := netip.ParseAddr(ip)
+	addr = addr.Unmap()
+	return err != nil || !addr.IsGlobalUnicast() || addr.IsPrivate() || cgnat.Contains(addr)
+}
+
 // addresses lists what to probe: the tracked addresses, plus a sample from
 // each rolling family, whose records hold a prefix rather than addresses.
 func (p *Prober) addresses(ctx context.Context, t store.ProbeTarget) []string {
-	addrs := append([]string{}, t.Addrs...)
+	addrs := slices.DeleteFunc(slices.Clone(t.Addrs), internal)
 	if p.Resolver == nil {
 		return addrs
 	}
@@ -388,7 +400,7 @@ func (p *Prober) addresses(ctx context.Context, t store.ProbeTarget) []string {
 		if family == 6 {
 			rr = resolver.TypeAAAA
 		}
-		got := p.Resolver.Lookup(ctx, t.Tracker.Name, rr).Addrs
+		got := slices.DeleteFunc(p.Resolver.Lookup(ctx, t.Tracker.Name, rr).Addrs, internal)
 		if len(got) > p.samplePerFamily() {
 			got = got[:p.samplePerFamily()]
 		}

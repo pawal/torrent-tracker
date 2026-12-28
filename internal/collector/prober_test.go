@@ -407,6 +407,33 @@ func TestProberUnknownKeepsTheLastVerdict(t *testing.T) {
 	}
 }
 
+// Whoever runs a listed name picks its addresses and, through BEP 34, its
+// ports. Probing whatever they point at would scan our own network for them and
+// publish the result.
+func TestProberSkipsInternalAddresses(t *testing.T) {
+	inside := []string{
+		"127.0.0.1", "10.0.0.5", "172.16.0.1", "192.168.1.1", "169.254.169.254",
+		"100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "::", "fe80::1", "fd00::1",
+		"::ffff:127.0.0.1", "::ffff:10.0.0.5",
+	}
+	f := newProbeFixture(t, "a.example.com", append(inside, "1.2.3.4", "2001:db8::1"), endpoint{"http", 80})
+
+	if sum := f.run(t); sum.Probes != 2 {
+		t.Errorf("probed %d addresses, want only the two public ones", sum.Probes)
+	}
+	for _, ip := range inside {
+		if !internal(ip) {
+			t.Errorf("internal(%s) = false", ip)
+		}
+	}
+	// The neighbours of the private blocks are ordinary addresses.
+	for _, ip := range []string{"100.63.255.255", "100.128.0.0", "172.32.0.1", "11.0.0.1"} {
+		if internal(ip) {
+			t.Errorf("internal(%s) = true", ip)
+		}
+	}
+}
+
 // A name that resolves to nothing has nothing to probe. Calling that dead
 // would report a resolver outage as every tracker dying at once.
 func TestProberNoAddressesIsUnknown(t *testing.T) {

@@ -433,9 +433,7 @@ func (s *Store) queryChanges(ctx context.Context, q string, args ...any) ([]Chan
 // RecentChanges returns the newest changes, optionally limited to those at or
 // after since (pass the zero time for no lower bound).
 func (s *Store) RecentChanges(ctx context.Context, since time.Time, limit int) ([]Change, error) {
-	if limit <= 0 || limit > 1000 {
-		limit = 200
-	}
+	limit = clamp(limit, 200, 1000)
 	q := `SELECT ` + changeColumns + ` FROM changes c JOIN trackers t ON t.id = c.tracker_id`
 	args := []any{}
 	if !since.IsZero() {
@@ -476,9 +474,7 @@ func (s *Store) LastChangePerTracker(ctx context.Context) (map[int64]time.Time, 
 
 // ChangesFor returns the newest changes for one tracker.
 func (s *Store) ChangesFor(ctx context.Context, trackerID int64, limit int) ([]Change, error) {
-	if limit <= 0 || limit > 1000 {
-		limit = 200
-	}
+	limit = clamp(limit, 200, 1000)
 	return s.queryChanges(ctx, `
 		SELECT `+changeColumns+` FROM changes c JOIN trackers t ON t.id = c.tracker_id
 		WHERE c.tracker_id = ? ORDER BY c.observed_at DESC, c.id DESC LIMIT ?`, trackerID, limit)
@@ -504,9 +500,7 @@ func (s *Store) FinishRun(ctx context.Context, id int64, now time.Time, ok, errC
 
 // RecentRuns returns the newest collection runs.
 func (s *Store) RecentRuns(ctx context.Context, limit int) ([]Run, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 20
-	}
+	limit = clamp(limit, 20, 200)
 	return queryAll(ctx, s, scanRun, `
 		SELECT id, started_at, finished_at, tracker_count, ok_count, error_count, change_count
 		FROM runs ORDER BY started_at DESC, id DESC LIMIT ?`, limit)
@@ -553,9 +547,7 @@ type SharedAddress struct {
 // definition and the control-name detector already has them; a parking operator
 // no control name points at still shows up here as the cluster it is.
 func (s *Store) SharedAddresses(ctx context.Context, since time.Time, limit int) ([]SharedAddress, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 50
-	}
+	limit = clamp(limit, 50, 500)
 	index := map[string]int{}
 	active := map[string]int{}
 	out := []SharedAddress{}

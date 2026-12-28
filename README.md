@@ -628,8 +628,9 @@ needs no authentication.
 | `GET /robots.txt` | crawl rules and the sitemap's address |
 | `GET /sitemap.xml` | every page worth crawling, see [Pages and crawlers](#pages-and-crawlers) |
 
-`limit` has a default per endpoint and is capped at 1000; anything unparseable or
-non-positive falls back to the default. Every `/api/` response carries
+`limit` has a default per endpoint and is capped at 1000, lower on `/api/runs`
+and `/api/networks`; anything unparseable or non-positive falls back to the
+default. Every `/api/` response carries
 `Access-Control-Allow-Origin: *`, so any site can read the data from the browser.
 
 ## Pages and crawlers

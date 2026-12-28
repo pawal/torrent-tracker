@@ -583,9 +583,7 @@ func groupSignature(sig string, kind prober.Kind) string {
 // Folding happens here rather than in SQL because the grouping key is not the
 // stored signature: shapes lose their conditional keys first.
 func (s *Store) SoftwareStats(ctx context.Context, limit int) ([]SoftwareStat, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 25
-	}
+	limit = clamp(limit, 25, 200)
 	type cluster struct {
 		SoftwareStat
 		trackers  map[int64]bool

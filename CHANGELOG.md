@@ -16,6 +16,7 @@ versioning](https://semver.org/).
 - A tracker's page shows the same uptime as the tracker list.
 - A server without IPv6 no longer marks IPv6 trackers dead.
 - `trackerd changes` describes every kind of change.
+- Asking for more rows than allowed returns the maximum, not the default.
 
 ### Security
 

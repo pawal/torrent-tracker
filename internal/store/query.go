@@ -16,6 +16,15 @@ const (
 	trackerScopeT = `t.enabled = 1 AND t.control = 0 AND t.parked = 0`
 )
 
+// clamp turns a requested row limit into a usable one: def when none was asked
+// for, and never more than most.
+func clamp(limit, def, most int) int {
+	if limit <= 0 {
+		return def
+	}
+	return min(limit, most)
+}
+
 // scanner is whatever a query hands a row to: *sql.Row or *sql.Rows.
 type scanner interface{ Scan(...any) error }
 

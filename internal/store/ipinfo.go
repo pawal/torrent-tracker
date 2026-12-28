@@ -315,9 +315,7 @@ type NetworkStat struct {
 
 // TopNetworks summarises which ASes the tracked hosts actually live in.
 func (s *Store) TopNetworks(ctx context.Context, limit int) ([]NetworkStat, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 20
-	}
+	limit = clamp(limit, 20, 200)
 	return s.networkStats(ctx, `
 		SELECT CASE WHEN i.asn = 0 THEN 'unknown' ELSE 'AS' || i.asn END,
 		       `+holderLabel+`,
@@ -344,9 +342,7 @@ func (s *Store) ByRIR(ctx context.Context) ([]NetworkStat, error) {
 
 // ByCountry summarises active addresses per country.
 func (s *Store) ByCountry(ctx context.Context, limit int) ([]NetworkStat, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 30
-	}
+	limit = clamp(limit, 30, 500)
 	return s.networkStats(ctx, `
 		SELECT CASE WHEN i.country = '' THEN 'unknown' ELSE i.country END, '',
 		       COUNT(DISTINCT r.tracker_id), COUNT(DISTINCT r.ip)

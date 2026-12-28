@@ -876,6 +876,27 @@ func TestRecentChangesSinceAndLimit(t *testing.T) {
 	}
 }
 
+// Asking for more rows than the cap used to give the default, so 5000 returned
+// fewer than 1000 did.
+func TestLimitsAreCappedNotReset(t *testing.T) {
+	for _, tt := range []struct{ limit, want int }{
+		{-1, 200}, {0, 200}, {1, 1}, {999, 999}, {1000, 1000}, {1001, 1000}, {5000, 1000},
+	} {
+		if got := clamp(tt.limit, 200, 1000); got != tt.want {
+			t.Errorf("clamp(%d, 200, 1000) = %d, want %d", tt.limit, got, tt.want)
+		}
+	}
+
+	s := testStore(t)
+	for range 30 {
+		_, err := s.StartRun(t.Context(), base, 1)
+		must(t, err)
+	}
+	if got, err := s.RecentRuns(t.Context(), 1000); err != nil || len(got) != 30 {
+		t.Errorf("RecentRuns(1000) = %d runs (err %v), want all 30", len(got), err)
+	}
+}
+
 func TestRuns(t *testing.T) {
 	s := testStore(t)
 	ctx := t.Context()

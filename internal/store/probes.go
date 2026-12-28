@@ -246,10 +246,13 @@ func (s *Store) PutProbes(ctx context.Context, endpointIDs []int64, probes []Pro
 			return err
 		}
 
+		// A name removed while its probe was in flight takes no more results.
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO probes (endpoint_id, ip, family, result, reason, rtt_ms, miss_count,
 			                    misses, since, checked_at, signature, signature_kind, server)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+			WHERE NOT EXISTS (SELECT 1 FROM endpoints e JOIN trackers t ON t.id = e.tracker_id
+			                  WHERE e.id = ? AND t.enabled = 0)
 			ON CONFLICT (endpoint_id, ip) DO UPDATE SET
 				result = excluded.result, reason = excluded.reason, rtt_ms = excluded.rtt_ms,
 				miss_count = excluded.miss_count, misses = excluded.misses,
@@ -257,7 +260,8 @@ func (s *Store) PutProbes(ctx context.Context, endpointIDs []int64, probes []Pro
 				signature = excluded.signature, signature_kind = excluded.signature_kind,
 				server = excluded.server`,
 			p.EndpointID, p.IP, p.Family, p.Result, p.Reason, p.RTTms, p.MissCount,
-			p.Misses, fmtTime(p.Since), fmtTime(p.CheckedAt), p.Signature, p.Kind, p.Server); err != nil {
+			p.Misses, fmtTime(p.Since), fmtTime(p.CheckedAt), p.Signature, p.Kind, p.Server,
+			p.EndpointID); err != nil {
 			return fmt.Errorf("store probe %d/%s: %w", p.EndpointID, p.IP, err)
 		}
 	}

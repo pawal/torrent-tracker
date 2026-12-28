@@ -177,6 +177,16 @@ func (s *Store) ApplyPlan(ctx context.Context, trackerID int64, plan Plan, now t
 	}
 	defer tx.Rollback()
 
+	// A name removed while its lookup was in flight must not come back to life.
+	var enabled bool
+	if err := tx.QueryRowContext(ctx,
+		`SELECT enabled FROM trackers WHERE id = ?`, trackerID).Scan(&enabled); err != nil {
+		return fmt.Errorf("apply plan to tracker %d: %w", trackerID, err)
+	}
+	if !enabled {
+		return nil
+	}
+
 	ts := fmtTime(now)
 
 	for _, a := range plan.Actions {

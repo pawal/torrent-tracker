@@ -535,6 +535,30 @@ func TestDisablingClosesTheOpenIntervals(t *testing.T) {
 	}
 }
 
+// A pass works from the list it read at the start, so its results can land after
+// the name was removed. Writing them would open the intervals removal has just
+// closed, with nothing left running to ever close them again.
+func TestResultsForARemovedNameAreDropped(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	id, endpoint := withEndpoint(t, s, "a.example.com", base, "http", 80)
+	must(t, s.RemoveTracker(ctx, "a.example.com", false, base))
+
+	later := base.Add(time.Minute)
+	apply(t, s, id, later, adds("1.2.3.4")...)
+	probeRun(t, s, endpoint, later, verdict("1.2.3.4", ProbeLive, later))
+
+	if got, _ := s.RecordsFor(ctx, id); len(got) != 0 {
+		t.Errorf("address recorded for a removed name: %+v", got)
+	}
+	if got := countKind(t, s, id, ChangeIPAdded); got != 0 {
+		t.Errorf("%d ip_added entries for a removed name", got)
+	}
+	if got, _ := s.ProbesFor(ctx, id); len(got) != 0 {
+		t.Errorf("probe recorded for a removed name: %+v", got)
+	}
+}
+
 func TestRemoveMissingTracker(t *testing.T) {
 	s := testStore(t)
 	err := s.RemoveTracker(t.Context(), "nope.example.com", false, base)

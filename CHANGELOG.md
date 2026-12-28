@@ -3,6 +3,13 @@
 Notable changes per release. Versions follow [semantic
 versioning](https://semver.org/).
 
+## Unreleased
+
+### Security
+
+- Vite 8.4.6 in the frontend build, past a critical advisory in its dev server
+  (GHSA-p4f5-76q4-ffq7). The bundle was never affected.
+
 ## 1.3.0 — 2026-12-29
 
 A review of the whole codebase. Two crashes could be set off from outside, and

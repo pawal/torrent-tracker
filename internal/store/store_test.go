@@ -446,6 +446,27 @@ func TestMigrationBackfillsTheLastAnswer(t *testing.T) {
 	}
 }
 
+// Unknown keeps the last verdict, so a dead one blamed on our own missing route
+// would outlive the fix, and retire an IPv6-only name for it.
+func TestMigrationForgetsVerdictsWithoutARoute(t *testing.T) {
+	s := testStore(t)
+	id, endpoint := withEndpoint(t, s, "a.example.com", base, "http", 80)
+	noRoute := verdict("2001:db8::1", ProbeDead, base)
+	noRoute.Reason = "connect: network is unreachable"
+	refused := verdict("1.2.3.4", ProbeDead, base)
+	refused.Reason = "connect: connection refused"
+	probeRun(t, s, endpoint, base, noRoute, refused)
+
+	sql, err := migrationFS.ReadFile("migrations/0016_forget_no_route.sql")
+	must(t, err)
+	_, err = s.db.Exec(string(sql))
+	must(t, err)
+
+	if left, _ := s.ProbesFor(t.Context(), id); len(left) != 1 || left[0].IP != "1.2.3.4" {
+		t.Errorf("left %+v, want only the refused connection", left)
+	}
+}
+
 func TestReAddingClearsTheFailingStreak(t *testing.T) {
 	s := testStore(t)
 	ctx := t.Context()

@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -236,7 +236,8 @@ func fromReply(reply *dns.Msg, rr RRType, rtt time.Duration) Result {
 			}
 		}
 	}
-	sort.Strings(res.Addrs)
+	slices.Sort(res.Addrs)
+	res.Addrs = slices.Compact(res.Addrs) // a repeat would be recorded twice
 
 	if len(res.Addrs) == 0 && len(res.TXT) == 0 {
 		res.Status = store.StatusNoData

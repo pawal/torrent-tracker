@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -159,6 +160,18 @@ func TestFromReplyNoError(t *testing.T) {
 	// The shortest TTL in the set.
 	if got.TTL != 120 {
 		t.Errorf("TTL = %d, want 120", got.TTL)
+	}
+}
+
+// Two records for one address broke the unique index on active addresses, and
+// the name's whole update was rolled back with it.
+func TestFromReplyDropsRepeatedAddresses(t *testing.T) {
+	got := fromReply(reply(t, dns.RcodeSuccess,
+		"x.example.com. 300 IN A 5.6.7.8",
+		"x.example.com. 300 IN A 1.2.3.4",
+		"x.example.com. 300 IN A 5.6.7.8"), TypeA, 0)
+	if want := []string{"1.2.3.4", "5.6.7.8"}; !slices.Equal(got.Addrs, want) {
+		t.Errorf("Addrs = %v, want %v", got.Addrs, want)
 	}
 }
 

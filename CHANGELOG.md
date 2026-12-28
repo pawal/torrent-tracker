@@ -17,6 +17,7 @@ versioning](https://semver.org/).
 - A server without IPv6 no longer marks IPv6 trackers dead.
 - `trackerd changes` describes every kind of change.
 - Asking for more rows than allowed returns the maximum, not the default.
+- A resolver repeating an address no longer blocks a tracker's update.
 
 ### Security
 

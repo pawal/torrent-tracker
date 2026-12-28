@@ -4,6 +4,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -274,53 +275,43 @@ type networksResponse struct {
 const sharedWindow = 48 * time.Hour
 
 func (s *Server) handleNetworks(w http.ResponseWriter, r *http.Request) {
-	limit := intParam(r, "limit", 20)
+	data, err := s.networksData(r.Context(), intParam(r, "limit", 20))
+	if err != nil {
+		s.serverError(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, data)
+}
 
-	cov, err := s.Store.Coverage(r.Context())
-	if err != nil {
-		s.serverError(w, err)
-		return
+// networksData gathers the networks page, for the API and the no-JS page alike.
+func (s *Server) networksData(ctx context.Context, limit int) (networksResponse, error) {
+	var (
+		out networksResponse
+		err error
+	)
+	if out.Coverage, err = s.Store.Coverage(ctx); err != nil {
+		return out, err
 	}
-	probeCov, err := s.Store.ProbeCoverage(r.Context())
-	if err != nil {
-		s.serverError(w, err)
-		return
+	if out.Probes, err = s.Store.ProbeCoverage(ctx); err != nil {
+		return out, err
 	}
-	reach, err := s.Store.ReachSummary(r.Context())
-	if err != nil {
-		s.serverError(w, err)
-		return
+	if out.Reach, err = s.Store.ReachSummary(ctx); err != nil {
+		return out, err
 	}
-	networks, err := s.Store.TopNetworks(r.Context(), limit)
-	if err != nil {
-		s.serverError(w, err)
-		return
+	if out.Networks, err = s.Store.TopNetworks(ctx, limit); err != nil {
+		return out, err
 	}
-	rirs, err := s.Store.ByRIR(r.Context())
-	if err != nil {
-		s.serverError(w, err)
-		return
+	if out.RIRs, err = s.Store.ByRIR(ctx); err != nil {
+		return out, err
 	}
-	countries, err := s.Store.ByCountry(r.Context(), limit)
-	if err != nil {
-		s.serverError(w, err)
-		return
+	if out.Countries, err = s.Store.ByCountry(ctx, limit); err != nil {
+		return out, err
 	}
-	software, err := s.Store.SoftwareStats(r.Context(), limit)
-	if err != nil {
-		s.serverError(w, err)
-		return
+	if out.Software, err = s.Store.SoftwareStats(ctx, limit); err != nil {
+		return out, err
 	}
-	shared, err := s.Store.SharedAddresses(r.Context(), time.Now().UTC().Add(-sharedWindow), limit)
-	if err != nil {
-		s.serverError(w, err)
-		return
-	}
-	s.writeJSON(w, http.StatusOK, networksResponse{
-		Coverage: cov, Probes: probeCov, Reach: reach,
-		Networks: networks, RIRs: rirs, Countries: countries, Software: software,
-		Shared: shared,
-	})
+	out.Shared, err = s.Store.SharedAddresses(ctx, time.Now().UTC().Add(-sharedWindow), limit)
+	return out, err
 }
 
 func (s *Server) handleChanges(w http.ResponseWriter, r *http.Request) {

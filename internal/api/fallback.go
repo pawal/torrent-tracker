@@ -366,38 +366,11 @@ func classReason(t store.Tracker) string {
 
 // networkSections mirrors Networks.svelte.
 func (s *Server) networkSections(ctx context.Context, d *doc) error {
-	cov, err := s.Store.Coverage(ctx)
+	data, err := s.networksData(ctx, fallbackLimit)
 	if err != nil {
 		return err
 	}
-	probes, err := s.Store.ProbeCoverage(ctx)
-	if err != nil {
-		return err
-	}
-	reach, err := s.Store.ReachSummary(ctx)
-	if err != nil {
-		return err
-	}
-	networks, err := s.Store.TopNetworks(ctx, fallbackLimit)
-	if err != nil {
-		return err
-	}
-	rirs, err := s.Store.ByRIR(ctx)
-	if err != nil {
-		return err
-	}
-	countries, err := s.Store.ByCountry(ctx, fallbackLimit)
-	if err != nil {
-		return err
-	}
-	software, err := s.Store.SoftwareStats(ctx, fallbackLimit)
-	if err != nil {
-		return err
-	}
-	shared, err := s.Store.SharedAddresses(ctx, time.Now().UTC().Add(-sharedWindow), fallbackLimit)
-	if err != nil {
-		return err
-	}
+	cov, probes, reach := data.Coverage, data.Probes, data.Reach
 
 	answering := reach[store.ReachLive] + reach[store.ReachPartial]
 	sec := section{Heading: "Tracker reachability", Notes: []string{fmt.Sprintf(
@@ -432,7 +405,7 @@ func (s *Server) networkSections(ctx context.Context, d *doc) error {
 	}
 	d.Sections = append(d.Sections, sec)
 
-	if len(software) > 0 {
+	if len(data.Software) > 0 {
 		sw := section{Heading: "By tracker software", Notes: []string{fmt.Sprintf(
 			"Fingerprinted for %d of %d trackers, and %d of those left a fingerprint that names the "+
 				"software. A named row was matched against the string in that project's own source; "+
@@ -440,7 +413,7 @@ func (s *Server) networkSections(ctx context.Context, d *doc) error {
 				"so this covers the HTTP ones.",
 			probes.Fingerprinted, probes.Trackers, probes.Named)},
 			Table: &table{Head: []string{"Software", "Evidence", "Trackers", "Endpoints"}}}
-		for _, x := range software {
+		for _, x := range data.Software {
 			sw.Table.Rows = append(sw.Table.Rows, []cell{
 				txt(cmp.Or(x.Name, x.Signature)),
 				txt(describeEvidence(x.Kind)),
@@ -451,12 +424,12 @@ func (s *Server) networkSections(ctx context.Context, d *doc) error {
 		d.Sections = append(d.Sections, sw)
 	}
 
-	if len(shared) > 0 {
+	if len(data.Shared) > 0 {
 		sh := section{Heading: "Shared addresses", Notes: []string{
 			"Names answering on one address. One host means one operator and one outage however " +
 				"different the names look; a CDN edge means only one front end. Counted over the last two days."},
 			Table: &table{Head: []string{"Address", "Names", "Network", "Trackers"}}}
-		for _, a := range shared {
+		for _, a := range data.Shared {
 			ip := a.IP
 			if !a.Active {
 				ip += " (was)"
@@ -483,7 +456,7 @@ func (s *Server) networkSections(ctx context.Context, d *doc) error {
 
 	top := section{Heading: "Top networks",
 		Table: &table{Head: []string{"AS", "Holder", "Trackers", "Addresses"}}}
-	for _, n := range networks {
+	for _, n := range data.Networks {
 		top.Table.Rows = append(top.Table.Rows, []cell{
 			txt(n.Key), txt(cmp.Or(n.Label, "-")), txt(itoa(n.Trackers)), txt(itoa(n.IPs)),
 		})
@@ -492,7 +465,7 @@ func (s *Server) networkSections(ctx context.Context, d *doc) error {
 
 	byRIR := section{Heading: "By RIR",
 		Table: &table{Head: []string{"Registry", "Trackers", "Addresses"}}}
-	for _, r := range rirs {
+	for _, r := range data.RIRs {
 		byRIR.Table.Rows = append(byRIR.Table.Rows,
 			[]cell{txt(r.Key), txt(itoa(r.Trackers)), txt(itoa(r.IPs))})
 	}
@@ -501,7 +474,7 @@ func (s *Server) networkSections(ctx context.Context, d *doc) error {
 	byCC := section{Heading: "By country",
 		Notes: []string{"Each country links to the trackers served from it."},
 		Table: &table{Head: []string{"Country", "Trackers", "Addresses"}}}
-	for _, c := range countries {
+	for _, c := range data.Countries {
 		byCC.Table.Rows = append(byCC.Table.Rows, []cell{
 			link(c.Key, pathTrackers+"?country="+url.QueryEscape(c.Key)),
 			txt(itoa(c.Trackers)), txt(itoa(c.IPs)),

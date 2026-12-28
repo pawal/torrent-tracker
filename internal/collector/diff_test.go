@@ -439,6 +439,62 @@ func TestRollingWaitsForEnrichment(t *testing.T) {
 	}
 }
 
+// A family that stops answering has no addresses, so it has no prefixes either.
+// That was read as "not enriched yet" and left the prefix standing until the
+// empty answer had held long enough to be reported as addresses settling.
+func TestRollingFamilyThatDisappearsIsReported(t *testing.T) {
+	opts := rollOpts(1)
+	opts.MissThreshold = 2
+	opts.SteadyAfter = 4
+	const prefix = "2600:9000:2094::/48"
+	states := map[int]store.FamilyState{6: {Family: 6, Fingerprint: "old", Rolling: true}}
+	misses := 0
+
+	var removedAt int
+	for run := 1; run <= 6; run++ {
+		var prev []store.IPRecord
+		if removedAt == 0 {
+			prev = []store.IPRecord{{IP: prefix, Family: 6, Active: true, IsPrefix: true, MissCount: misses}}
+		}
+		plan := Diff(prev, states, store.StatusOK, Observation{A: nodata(), AAAA: nodata()}, opts)
+		st := stateFor(t, plan, 6)
+		states[6] = st
+		if st.ModeChanged {
+			t.Errorf("run %d reported %q for a family with no addresses", run, st.Detail)
+		}
+		for _, a := range plan.Actions {
+			switch a.Kind {
+			case store.ActionMiss:
+				misses++
+			case store.ActionRemove:
+				removedAt = run
+			default:
+				t.Errorf("run %d: unexpected %s %s", run, a.Kind, a.IP)
+			}
+		}
+	}
+	if removedAt != 2 {
+		t.Errorf("prefix removed on run %d, want the second miss", removedAt)
+	}
+	if states[6].Rolling {
+		t.Error("still marked rolling long after the addresses went away")
+	}
+}
+
+// An empty answer is a change too, but there is nothing in it to track by
+// prefix: a churning name that vanishes loses its addresses the ordinary way.
+func TestRollingDoesNotStartOnAnEmptyAnswer(t *testing.T) {
+	states := map[int]store.FamilyState{6: {Family: 6, Fingerprint: "old", Churn: 5}}
+	prev := []store.IPRecord{active("2600:9000:2094:1400::1", 6, 0)}
+
+	plan := Diff(prev, states, store.StatusOK, Observation{A: nodata(), AAAA: nodata()}, rollOpts(1))
+
+	wantActions(t, plan, "remove 2600:9000:2094:1400::1")
+	if stateFor(t, plan, 6).Rolling {
+		t.Error("started rolling on no addresses at all")
+	}
+}
+
 func TestRollingOffByDefault(t *testing.T) {
 	states := map[int]store.FamilyState{6: {Family: 6, Fingerprint: "old", Churn: 99}}
 	plan := Diff(nil, states, store.StatusOK,

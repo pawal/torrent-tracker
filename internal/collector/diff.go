@@ -119,7 +119,7 @@ func Diff(prev []store.IPRecord, states map[int]store.FamilyState, prevStatus st
 		target := fam.result.Addrs
 		if rolling {
 			target = prefixesOf(fam.result.Addrs, opts.PrefixFor)
-			if len(target) == 0 {
+			if len(target) == 0 && len(fam.result.Addrs) > 0 {
 				// Not enriched yet, so there is no prefix to collapse onto.
 				state.Rolling = states[family].Rolling
 				state.ModeChanged = false
@@ -134,6 +134,9 @@ func Diff(prev []store.IPRecord, states map[int]store.FamilyState, prevStatus st
 			supersede(prev, family, rolling, state.ModeChanged)...)
 		plan.Actions = append(plan.Actions,
 			reconcile(prev, family, target, rolling, state.ModeChanged, opts.missThreshold())...)
+		if len(fam.result.Addrs) == 0 {
+			state.ModeChanged = false // gone, not settled: no feed entry
+		}
 		plan.States = append(plan.States, state)
 	}
 
@@ -166,7 +169,7 @@ func rollingDecision(state *store.FamilyState, addrs []string, opts Options) boo
 	switch {
 	case opts.RollAfter <= 0:
 		state.Rolling = false
-	case !state.Rolling && state.Churn >= opts.RollAfter:
+	case !state.Rolling && state.Churn >= opts.RollAfter && len(addrs) > 0:
 		state.Rolling = true
 	case state.Rolling && state.Steady >= opts.steadyAfter():
 		state.Rolling = false

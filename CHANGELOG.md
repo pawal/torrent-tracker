@@ -3,7 +3,10 @@
 Notable changes per release. Versions follow [semantic
 versioning](https://semver.org/).
 
-## Unreleased
+## 1.3.0 — 2026-12-29
+
+A review of the whole codebase. Two crashes could be set off from outside, and
+some uptime and address counts were wrong.
 
 ### Fixed
 
@@ -30,7 +33,9 @@ versioning](https://semver.org/).
 
 ### Upgrading
 
-Building from source needs Go 1.27.5.
+Back up the database first: 1.2.3 cannot undo the two migrations that run on
+first start. Live address counts may drop and uptime on tracker pages may rise.
+Nothing to change in the unit or the proxy. Building from source needs Go 1.27.5.
 
 ## 1.2.3 — 2026-11-23
 

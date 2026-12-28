@@ -519,7 +519,7 @@ Probing flags (`probe`, `poll`, `serve`): `--probe-timeout`, `--probe-workers`,
 `--probe-retention`. `poll` and `serve` add `--probe`; `serve` adds
 `--probe-interval`.
 
-Enrichment flags (`serve`, `poll`, `enrich`): `--cymru`, `--rdap`, `--geoip-db`,
+Enrichment flags (`serve`, `enrich`): `--cymru`, `--rdap`, `--geoip-db`,
 `--enrich-max-age`, `--enrich-batch`, `--enrich-workers`, `--rdap-interval`.
 
 `--probe-workers` (8) is how many trackers are probed at once and

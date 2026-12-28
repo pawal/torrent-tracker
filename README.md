@@ -188,8 +188,8 @@ That grain makes `AAAA exists but nothing listens on it` visible, and holds a
 name with one stale A record at `partial` instead of flapping.
 
 - **A probe that could not be made is not a failed probe.** A name resolving to
-  nothing, or a CDN answering `429`, records `unknown` and keeps the last real
-  measurement.
+  nothing, a CDN answering `429`, or an IPv6 address probed from a host without
+  IPv6 records `unknown` and keeps the last real measurement.
 - **One silence is not death.** `--probe-miss-threshold` (default 2) failures
   are needed before an endpoint is called dead. Only for failures the network
   could explain: a clean reply that is not a tracker ends the verdict at once.

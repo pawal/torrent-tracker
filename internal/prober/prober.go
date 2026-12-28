@@ -93,6 +93,9 @@ func (p *Prober) Probe(ctx context.Context, t Target) Result {
 	ctx, cancel := context.WithTimeout(ctx, p.timeout())
 	defer cancel()
 
+	if err := sendable(ctx, t); err != nil {
+		return Result{State: Unknown, Reason: "cannot send from here: " + dialReason(err)}
+	}
 	switch t.Scheme {
 	case "udp":
 		return p.probeUDP(ctx, t)
@@ -100,6 +103,18 @@ func (p *Prober) Probe(ctx context.Context, t Target) Result {
 		return p.probeHTTP(ctx, t)
 	}
 	return Result{State: Unknown, Reason: "unsupported scheme " + t.Scheme}
+}
+
+// sendable reports why this host cannot send to the target, nil when it can.
+// Connecting a UDP socket puts nothing on the wire, so a failure is ours, not
+// the tracker's.
+func sendable(ctx context.Context, t Target) error {
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(ctx, "udp", net.JoinHostPort(t.IP, strconv.Itoa(t.Port)))
+	if err != nil {
+		return err
+	}
+	return conn.Close()
 }
 
 // udpProtocolID is the magic constant every BEP 15 connect request opens with.

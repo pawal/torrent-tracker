@@ -394,6 +394,29 @@ func TestProbeHTTPSendsHostHeader(t *testing.T) {
 	}
 }
 
+// A host without IPv6 cannot reach any IPv6 tracker, and that says nothing about
+// them. Counting it as a failure marked every one of them dead.
+//
+// A link-local address without a zone stands in for a missing route, but only
+// Linux refuses it on connect; macOS waits for the first write. A port that
+// cannot exist fails the same check everywhere.
+func TestProbeThatCannotBeSentIsUnknown(t *testing.T) {
+	for _, target := range []Target{
+		{IP: "127.0.0.1", Port: 70000},
+		{IP: "fe80::1", Port: 6969},
+	} {
+		if target.Port == 6969 && sendable(t.Context(), target) == nil {
+			continue
+		}
+		for _, scheme := range []string{"udp", "http", "https"} {
+			got := probe(t, scheme, target.IP, target.Port)
+			if got.State != Unknown || !strings.HasPrefix(got.Reason, "cannot send from here") {
+				t.Errorf("%s to %s: %q (%s), want unknown", scheme, target.IP, got.State, got.Reason)
+			}
+		}
+	}
+}
+
 func TestProbeRejectsUnusableTargets(t *testing.T) {
 	if got := probe(t, "udp", "", 80); got.State != Unknown {
 		t.Errorf("empty address: state = %q, want unknown", got.State)

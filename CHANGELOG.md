@@ -14,6 +14,7 @@ versioning](https://semver.org/).
 - `enrich --all` refreshes every address, not only stale ones.
 - A changing prefix that disappears is reported as removed, not settled.
 - A tracker's page shows the same uptime as the tracker list.
+- A server without IPv6 no longer marks IPv6 trackers dead.
 
 ### Security
 

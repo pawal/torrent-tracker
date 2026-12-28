@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   classReason, collapseChanges, describeNetwork, fmtAgo, fmtSpan, healthOf,
-  isChurn, rollingFamilies, sortTrackers, trackerClass,
+  isChurn, probeLanes, rollingFamilies, sortTrackers, trackerClass, uptimeOf,
 } from './api.js'
 
 // The label sits next to "AS13335", so it should name the company that holds
@@ -166,4 +166,23 @@ test('a name with no prefix record has no churn to hide', () => {
   const rolling = rollingFamilies(records)
   assert.equal(rolling.size, 0)
   assert.equal(isChurn(records[0], rolling), false)
+})
+
+// A client needs one address to work, not all of them, so the time counts as up
+// whenever any lane answered. The page used to average the lanes instead: three
+// live addresses and one dead read 75% here and 100% in the tracker list.
+test('uptime counts the time any address answered', () => {
+  const at = (h) => new Date(h * 3_600_000).toISOString()
+  const uptime = (probes, probe_history = []) =>
+    uptimeOf(probeLanes({ endpoints: [{ id: 1, scheme: 'udp', port: 1 }], probes, probe_history }, 0, 10 * 3_600_000))
+  const open = (ip, result, since = 0) => ({ endpoint_id: 1, ip, family: 4, result, since: at(since) })
+  const closed = (ip, result, since, until) => ({ ...open(ip, result, since), until: at(until) })
+
+  assert.equal(uptime([open('1', 'live'), open('2', 'live'), open('3', 'live'), open('4', 'dead')]), 1)
+  // Live 0-4 and 3-6 overlap for an hour; measured throughout.
+  assert.equal(uptime([open('1', 'dead', 4)], [closed('1', 'live', 0, 4), closed('2', 'live', 3, 6)]), 0.6)
+  // Unprobed time and unknown verdicts abstain.
+  assert.equal(uptime([open('1', 'live', 8), open('2', 'unknown')], [closed('1', 'dead', 0, 2)]), 0.5)
+  assert.equal(uptime([open('1', 'unknown')]), null)
+  assert.equal(uptime([]), null)
 })

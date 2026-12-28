@@ -13,6 +13,7 @@ versioning](https://semver.org/).
 - A failed network lookup keeps the old data and is retried after a day.
 - `enrich --all` refreshes every address, not only stale ones.
 - A changing prefix that disappears is reported as removed, not settled.
+- A tracker's page shows the same uptime as the tracker list.
 
 ### Security
 

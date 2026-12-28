@@ -2,7 +2,7 @@
   import {
     getTracker, collapseChanges, describe, fmtAgo, fmtSpan, fmtTime, fmtDate,
     describeNetwork, flag, probeLanes, resolutionLane, addressLanes, axisTicks,
-    fmtPercent, rollingFamilies, isChurn,
+    fmtPercent, rollingFamilies, isChurn, uptimeOf,
   } from './api.js'
   import { applyMeta } from './meta.js'
 
@@ -118,12 +118,7 @@
     allAddresses ? addresses : addresses.slice(0, addressCap),
   )
 
-  // Weighted by measured time, not by lane: a day-old address counts less.
-  const uptime = $derived.by(() => {
-    const measured = lanes.reduce((n, l) => n + l.measured, 0)
-    if (measured === 0) return null
-    return lanes.reduce((n, l) => n + l.live, 0) / measured
-  })
+  const uptime = $derived(uptimeOf(lanes))
 
   // Attempts that failed without breaking a verdict. A stretch reading live
   // throughout is not proof that every round inside it answered.

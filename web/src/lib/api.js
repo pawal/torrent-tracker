@@ -122,6 +122,28 @@ export function probeLanes(data, from, now) {
   return out
 }
 
+/** The time a set of possibly overlapping segments covers. */
+function cover(segments) {
+  let total = 0
+  let end = -Infinity
+  for (const s of [...segments].sort((a, b) => a.from - b.from)) {
+    total += Math.max(0, s.to - Math.max(s.from, end))
+    end = Math.max(end, s.to)
+  }
+  return total
+}
+
+/**
+ * The share of measured time a name answered on any lane, null when nothing was
+ * measured. Mirrors AvailabilityOver in internal/store/availability.go.
+ */
+export function uptimeOf(lanes) {
+  const segments = lanes.flatMap((l) => l.segments)
+  const live = segments.filter((s) => s.result === 'live')
+  const measured = cover(segments.filter((s) => s.result === 'live' || s.result === 'dead'))
+  return measured > 0 ? cover(live) / measured : null
+}
+
 /**
  * The DNS status on the same axis as the probe lanes. One lane: a name resolves
  * as a whole, and the per-address question is the one the probe lanes answer.

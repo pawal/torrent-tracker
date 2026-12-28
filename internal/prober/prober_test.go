@@ -426,13 +426,14 @@ func TestScrapeURL(t *testing.T) {
 }
 
 func TestBencoded(t *testing.T) {
-	live := []string{"d5:filesdee", "  d14:failure reason3:noe", "\r\nd8:completei0ee"}
+	live := []string{"d5:filesdee", "  d14:failure reason3:noe", "\r\nd8:completei0ee", "de", "de\n"}
 	for _, body := range live {
 		if !bencoded([]byte(body)) {
 			t.Errorf("bencoded(%q) = false, want true", body)
 		}
 	}
-	dead := []string{"", "<html>", "not found", "li1ee"}
+	// Plain text opening with a "d" is what default pages and parked names say.
+	dead := []string{"", "<html>", "not found", "li1ee", "d", "default backend - 404", "domain for sale", "d3 for sale"}
 	for _, body := range dead {
 		if bencoded([]byte(body)) {
 			t.Errorf("bencoded(%q) = true, want false", body)

@@ -5,6 +5,9 @@ versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fixed
+
+- A web page starting with "d" no longer counts as a live tracker.
 ### Security
 
 - A tracker's reply can no longer crash the daemon.

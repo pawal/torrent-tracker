@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -305,11 +306,14 @@ func (p *Prober) request(ctx context.Context, client *http.Client, t Target, u s
 	}
 }
 
+// dictionary matches the opening of a bencoded dictionary: a length-prefixed
+// key, or the end of an empty one. A bare "d" also opens plain English.
+var dictionary = regexp.MustCompile(`^\s*d(\d+:|e\s*$)`)
+
 // bencoded reports whether the body opens a bencoded dictionary, which is what
 // every tracker reply is, success or failure.
 func bencoded(body []byte) bool {
-	trimmed := strings.TrimLeft(string(body), " \t\r\n")
-	return strings.HasPrefix(trimmed, "d")
+	return dictionary.Match(body)
 }
 
 // throttled reports the statuses that mean "come back later" rather than

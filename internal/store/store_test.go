@@ -876,6 +876,35 @@ func TestRecentChangesSinceAndLimit(t *testing.T) {
 	}
 }
 
+// Timestamps are compared as text, so they have to sort as text. Dropping the
+// trailing zeros put a change half a second in before the second it was in, and
+// ?since= on that second missed it.
+func TestRecentChangesSinceAWholeSecond(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	second := base.Truncate(time.Second)
+	_, _, err := s.AddTracker(ctx, "a.example.com", "test", second.Add(500*time.Millisecond))
+	must(t, err)
+	// A row from before the fixed width, written with its zeros dropped.
+	_, err = s.db.ExecContext(ctx, `INSERT INTO changes (tracker_id, observed_at, change_type)
+		VALUES (1, ?, 'legacy')`, second.Add(250*time.Millisecond).Format(time.RFC3339Nano))
+	must(t, err)
+
+	for _, tt := range []struct {
+		since time.Time
+		want  int
+	}{
+		{second, 2}, {second.Add(250 * time.Millisecond), 2},
+		{second.Add(500 * time.Millisecond), 1}, {second.Add(time.Second), 0},
+	} {
+		got, err := s.RecentChanges(ctx, tt.since, 10)
+		must(t, err)
+		if len(got) != tt.want {
+			t.Errorf("since %v: %d changes, want %d", tt.since, len(got), tt.want)
+		}
+	}
+}
+
 // Asking for more rows than the cap used to give the default, so 5000 returned
 // fewer than 1000 did.
 func TestLimitsAreCappedNotReset(t *testing.T) {

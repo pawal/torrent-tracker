@@ -18,6 +18,7 @@ versioning](https://semver.org/).
 - `trackerd changes` describes every kind of change.
 - Asking for more rows than allowed returns the maximum, not the default.
 - A resolver repeating an address no longer blocks a tracker's update.
+- `?since=` on a whole second includes changes from that second.
 
 ### Security
 

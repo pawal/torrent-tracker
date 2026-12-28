@@ -249,8 +249,11 @@ func (s *Store) migrate() error {
 	return nil
 }
 
-// timestamps are stored as RFC3339 in UTC so they sort lexicographically.
-func fmtTime(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
+// timeFormat is RFC3339 with every decimal kept: dropping trailing zeros sorts
+// "00.5Z" before "00Z", and timestamps are compared as text.
+const timeFormat = "2006-01-02T15:04:05.000000000Z07:00"
+
+func fmtTime(t time.Time) string { return t.UTC().Format(timeFormat) }
 
 func parseTime(s string) (time.Time, error) { return time.Parse(time.RFC3339Nano, s) }
 

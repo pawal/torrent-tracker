@@ -125,7 +125,8 @@ func parseOrigin(txt []string) (Info, error) {
 
 		// The AS field may list several origins for the same prefix; take the
 		// first, which is what the service reports as primary.
-		asn, err := strconv.Atoi(strings.Fields(fields[0])[0])
+		origin, _, _ := strings.Cut(fields[0], " ")
+		asn, err := strconv.Atoi(origin)
 		if err != nil {
 			continue
 		}

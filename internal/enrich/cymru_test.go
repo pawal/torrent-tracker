@@ -128,6 +128,8 @@ func TestParseOriginRejectsJunk(t *testing.T) {
 		{""},
 		{"not a record"},
 		{"13335 | 104.19.22.0/24"}, // too few fields
+		// An empty origin used to panic, taking the daemon with it.
+		{" | 192.0.2.0/24 | SE | ripencc | 2011-11-01"},
 	} {
 		if _, err := parseOrigin(in); err == nil {
 			t.Errorf("parseOrigin(%q) succeeded, want an error", in)

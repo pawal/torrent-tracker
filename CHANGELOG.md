@@ -8,6 +8,7 @@ versioning](https://semver.org/).
 ### Fixed
 
 - A web page starting with "d" no longer counts as a live tracker.
+- A failed network lookup keeps the old data and is retried after a day.
 ### Security
 
 - A tracker's reply can no longer crash the daemon.

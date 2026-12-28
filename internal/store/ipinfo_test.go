@@ -57,6 +57,49 @@ func TestPutIPInfoUpserts(t *testing.T) {
 	}
 }
 
+// A lookup that failed knows nothing, which is not the same as knowing the
+// address has no network. It used to blank the row for a whole refresh period,
+// and the next AS move went unreported because there was nothing to move from.
+func TestPutIPInfoKeepsWhatAFailedLookupCouldNotSee(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	resolves(t, s, "a.example.com", base, "1.2.3.4")
+	must(t, s.PutIPInfo(ctx, IPInfo{
+		IP: "1.2.3.4", Family: 4, ASN: 1, ASName: "ONE", Prefix: "1.2.3.0/24",
+		Country: "US", City: "London", Latitude: 51.5, Sources: "cymru",
+	}, base))
+
+	day := 24 * time.Hour
+	failedAt := base.Add(30 * day)
+	must(t, s.PutIPInfo(ctx, IPInfo{IP: "1.2.3.4", Family: 4, Error: "timed out"}, failedAt))
+	got, err := s.IPInfoFor(ctx, "1.2.3.4")
+	must(t, err)
+	if got.ASN != 1 || got.ASName != "ONE" || got.Prefix != "1.2.3.0/24" || got.Country != "US" ||
+		got.City != "London" || got.Latitude != 51.5 || got.Error != "timed out" {
+		t.Errorf("after a failed lookup: %+v, want the old placement and the error", got)
+	}
+
+	// The failure is retried after a day, not after another 30.
+	for _, tt := range []struct {
+		wait time.Duration
+		want int
+	}{{day - time.Hour, 0}, {day + time.Hour, 1}} {
+		due, err := s.IPsNeedingEnrichment(ctx, 30*day, failedAt.Add(tt.wait), 10)
+		must(t, err)
+		if len(due) != tt.want {
+			t.Errorf("%v after failing: %d due, want %d", tt.wait, len(due), tt.want)
+		}
+	}
+
+	// The move is seen, and the new AS does not inherit the old one's name.
+	must(t, s.PutIPInfo(ctx, IPInfo{IP: "1.2.3.4", Family: 4, ASN: 2}, failedAt.Add(2*day)))
+	got, err = s.IPInfoFor(ctx, "1.2.3.4")
+	must(t, err)
+	if got.ASN != 2 || got.ASName != "" || got.Prefix != "" || got.Error != "" {
+		t.Errorf("after a move: %+v, want nothing carried over from AS1", got)
+	}
+}
+
 func TestIPInfoHolder(t *testing.T) {
 	// The AS name wins: an RDAP org is as often a maintainer handle as a
 	// company, and "HOS-GUN" names nothing a reader recognises.

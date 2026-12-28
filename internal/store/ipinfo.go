@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -42,6 +43,23 @@ func (i IPInfo) Holder() string {
 	return ""
 }
 
+// fillFrom takes from prev whatever this lookup left blank.
+func (i *IPInfo) fillFrom(prev IPInfo) {
+	i.ASN = cmp.Or(i.ASN, prev.ASN)
+	i.ASName = cmp.Or(i.ASName, prev.ASName)
+	i.Prefix = cmp.Or(i.Prefix, prev.Prefix)
+	i.RIR = cmp.Or(i.RIR, prev.RIR)
+	i.Country = cmp.Or(i.Country, prev.Country)
+	i.Allocated = cmp.Or(i.Allocated, prev.Allocated)
+	i.NetworkName = cmp.Or(i.NetworkName, prev.NetworkName)
+	i.Org = cmp.Or(i.Org, prev.Org)
+	i.City = cmp.Or(i.City, prev.City)
+	if i.Latitude == 0 && i.Longitude == 0 {
+		i.Latitude, i.Longitude = prev.Latitude, prev.Longitude
+	}
+	i.Sources = cmp.Or(i.Sources, prev.Sources)
+}
+
 const ipInfoColumns = `ip, family, asn, as_name, prefix, rir, country, allocated,
 	network_name, org, city, latitude, longitude, sources, fetched_at, error`
 
@@ -79,19 +97,15 @@ func (s *Store) PutIPInfo(ctx context.Context, info IPInfo, now time.Time) error
 	}
 	defer tx.Rollback()
 
-	var (
-		prevASN  int
-		prevName string
-		existed  bool
-	)
-	err = tx.QueryRowContext(ctx, `SELECT asn, as_name FROM ip_info WHERE ip = ?`, info.IP).
-		Scan(&prevASN, &prevName)
-	switch {
-	case err == nil:
-		existed = true
-	case errors.Is(err, sql.ErrNoRows):
-	default:
+	prev, err := scanIPInfo(tx.QueryRowContext(ctx,
+		`SELECT `+ipInfoColumns+` FROM ip_info WHERE ip = ?`, info.IP))
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
+	}
+	// Blanks are what a failed source left. Past a move of AS they are not ours
+	// to fill: the old name belongs to the old network.
+	if info.ASN == 0 || info.ASN == prev.ASN {
+		info.fillFrom(prev)
 	}
 
 	ts := fmtTime(now)
@@ -114,9 +128,9 @@ func (s *Store) PutIPInfo(ctx context.Context, info IPInfo, now time.Time) error
 
 	// Only a genuine move counts: ignore the first observation, and ignore a
 	// lookup that simply failed to determine the AS this time round.
-	if existed && prevASN != 0 && info.ASN != 0 && prevASN != info.ASN {
+	if prev.ASN != 0 && info.ASN != 0 && prev.ASN != info.ASN {
 		detail := fmt.Sprintf("%s: AS%d %s -> AS%d %s",
-			info.IP, prevASN, orUnknown(prevName), info.ASN, orUnknown(info.ASName))
+			info.IP, prev.ASN, orUnknown(prev.ASName), info.ASN, orUnknown(info.ASName))
 
 		trackerIDs, err := trackersOn(ctx, tx, info.IP)
 		if err != nil {
@@ -160,8 +174,12 @@ func orUnknown(s string) string {
 	return s
 }
 
-// IPsNeedingEnrichment returns observed addresses that have never been enriched
-// or whose data is older than maxAge, oldest first.
+// retryAfter is how long a failed lookup waits for another try.
+const retryAfter = 24 * time.Hour
+
+// IPsNeedingEnrichment returns observed addresses that have never been enriched,
+// whose data is older than maxAge, or whose last lookup failed a day ago, oldest
+// first.
 //
 // Probed addresses count as observed, not just recorded ones. A rolling family
 // keeps no address records, so drawing only on those left it blind to its own
@@ -171,7 +189,7 @@ func (s *Store) IPsNeedingEnrichment(ctx context.Context, maxAge time.Duration, 
 	if limit <= 0 {
 		limit = 500
 	}
-	cutoff := fmtTime(now.Add(-maxAge))
+	cutoff, retry := fmtTime(now.Add(-maxAge)), fmtTime(now.Add(-retryAfter))
 	return queryAll(ctx, s, func(sc scanner) (IPRecord, error) {
 		var r IPRecord
 		err := sc.Scan(&r.IP, &r.Family)
@@ -185,9 +203,9 @@ func (s *Store) IPsNeedingEnrichment(ctx context.Context, maxAge time.Duration, 
 		SELECT o.ip, o.family
 		FROM observed o
 		LEFT JOIN ip_info i ON i.ip = o.ip
-		WHERE i.ip IS NULL OR i.fetched_at < ?
+		WHERE i.ip IS NULL OR i.fetched_at < ? OR (i.error != '' AND i.fetched_at < ?)
 		ORDER BY COALESCE(i.fetched_at, ''), o.ip
-		LIMIT ?`, cutoff, limit)
+		LIMIT ?`, cutoff, retry, limit)
 }
 
 // ipInfoSelect opens every query that reads whole placement rows.

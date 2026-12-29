@@ -13,7 +13,7 @@ var ErrNotFound = errors.New("tracker not found")
 
 const trackerColumns = `id, name, source, enabled, created_at, last_status, last_checked_at,
 	control, parked, reach, reach_checked_at, bep34, bep34_denies, resolve_fails, failing_since,
-	last_live_at`
+	last_live_at, private`
 
 func scanTracker(sc scanner) (Tracker, error) {
 	var (
@@ -26,7 +26,7 @@ func scanTracker(sc scanner) (Tracker, error) {
 	)
 	if err := sc.Scan(&t.ID, &t.Name, &t.Source, &t.Enabled, &created, &t.LastStatus, &lastCheck,
 		&t.Control, &t.Parked, &t.Reach, &reachCheck, &t.BEP34, &t.BEP34Denies,
-		&t.ResolveFails, &failing, &lastLive); err != nil {
+		&t.ResolveFails, &failing, &lastLive, &t.Private); err != nil {
 		return t, err
 	}
 	var err error
@@ -274,6 +274,18 @@ func (s *Store) queryTrackers(ctx context.Context, q string, args ...any) ([]Tra
 func (s *Store) SetControl(ctx context.Context, name string, control bool) error {
 	return s.execOne(ctx, name,
 		`UPDATE trackers SET control = ? WHERE name = ?`, control, name)
+}
+
+// SetPrivate marks or unmarks a tracker as needing an account.
+func (s *Store) SetPrivate(ctx context.Context, name string, private bool) error {
+	return s.execOne(ctx, name,
+		`UPDATE trackers SET private = ? WHERE name = ?`, private, name)
+}
+
+// ListPrivate returns the enabled trackers marked private.
+func (s *Store) ListPrivate(ctx context.Context) ([]Tracker, error) {
+	return s.queryTrackers(ctx,
+		`SELECT `+trackerColumns+` FROM trackers WHERE private = 1 AND enabled = 1 AND control = 0 ORDER BY name`)
 }
 
 // SetParked records whether a tracker resolves only to parking addresses,

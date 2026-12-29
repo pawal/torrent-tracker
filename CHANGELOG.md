@@ -3,6 +3,17 @@
 Notable changes per release. Versions follow [semantic
 versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Private trackers: `import --private`, `add --private` and `trackerd private`
+  track them without offering them on the client lists.
+
+### Upgrading
+
+One migration runs on first start.
+
 ## 1.3.1 — 2026-12-29
 
 A critical advisory in Vite, which builds the frontend. trackerd itself is not

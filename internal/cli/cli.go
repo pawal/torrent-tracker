@@ -43,6 +43,7 @@ commands:
   changes    print the recent change feed
   networks   summarise the networks the trackers live in
   parked     list names that now resolve only to parking addresses
+  private    list or set the trackers kept off the client lists
   shared     list addresses more than one tracker name resolves to
   control    list or set the control names parking is judged against
   sources    list the built-in public tracker lists
@@ -129,6 +130,7 @@ func init() {
 		"networks": cmdNetworks,
 		"sources":  cmdSources,
 		"parked":   cmdParked,
+		"private":  cmdPrivate,
 		"shared":   cmdShared,
 		"control":  cmdControl,
 	}
@@ -401,6 +403,7 @@ func cmdList(ctx context.Context, st *store.Store, _ *slog.Logger, args []string
 func cmdAdd(ctx context.Context, st *store.Store, _ *slog.Logger, args []string) error {
 	fs := flag.NewFlagSet("add", flag.ContinueOnError)
 	source := fs.String("source", "manual", "note where this tracker came from")
+	private := fs.Bool("private", false, "mark them private, keeping them off the client lists")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -426,6 +429,11 @@ func cmdAdd(ctx context.Context, st *store.Store, _ *slog.Logger, args []string)
 		} else {
 			existing++
 			fmt.Println("already known:", ep.Host)
+		}
+		if *private {
+			if err := st.SetPrivate(ctx, ep.Host, true); err != nil {
+				return err
+			}
 		}
 		// A bare hostname carries no endpoint, so it cannot be probed.
 		if !ep.Probeable() {
@@ -475,6 +483,7 @@ func cmdImport(ctx context.Context, st *store.Store, _ *slog.Logger, args []stri
 	dry := fs.Bool("dry-run", false, "report what would be imported without writing")
 	onlyEndpoints := fs.Bool("endpoints-only", false,
 		"only attach announce endpoints to known trackers, adding and re-enabling nothing")
+	private := fs.Bool("private", false, "mark every tracker in the list private, keeping it off the client lists")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -540,6 +549,11 @@ func cmdImport(ctx context.Context, st *store.Store, _ *slog.Logger, args []stri
 					added++
 				}
 				id = t.ID
+			}
+			if *private && id != 0 {
+				if err := st.SetPrivate(ctx, ep.Host, true); err != nil {
+					return err
+				}
 			}
 			ids[ep.Host] = id
 		}
@@ -788,6 +802,43 @@ func cmdControl(ctx context.Context, st *store.Store, _ *slog.Logger, args []str
 			fmt.Println("no longer a control name:", host)
 		} else {
 			fmt.Println("control name:", host)
+		}
+	}
+	return nil
+}
+
+func cmdPrivate(ctx context.Context, st *store.Store, _ *slog.Logger, args []string) error {
+	fs := flag.NewFlagSet("private", flag.ContinueOnError)
+	unset := fs.Bool("unset", false, "offer the names on the client lists again")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	if fs.NArg() == 0 {
+		private, err := st.ListPrivate(ctx)
+		if err != nil {
+			return err
+		}
+		if len(private) == 0 {
+			fmt.Println("no private trackers")
+			return nil
+		}
+		for _, t := range private {
+			fmt.Println(t.Name)
+		}
+		return nil
+	}
+
+	for _, raw := range fs.Args() {
+		host := hostArg(raw)
+		if err := st.SetPrivate(ctx, host, !*unset); err != nil {
+			fmt.Fprintf(os.Stderr, "%v\n", err)
+			continue
+		}
+		if *unset {
+			fmt.Println("no longer private:", host)
+		} else {
+			fmt.Println("private:", host)
 		}
 	}
 	return nil

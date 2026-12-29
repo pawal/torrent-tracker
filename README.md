@@ -487,13 +487,14 @@ trackerd [--db PATH] [-v] <command>
   probe      check which trackers still answer      [--json]
   reach      list trackers by whether they answer   [--state S --json]
   list       list known trackers             [--all --json --names]
-  add        add tracker names or announce URLs
+  add        add tracker names or announce URLs [--private]
   rm         remove a tracker                [--purge]
   import     import announce URLs            [--file PATH | --url SRC]
-                                             [--dry-run --endpoints-only]
+                                             [--dry-run --endpoints-only --private]
   changes    print the recent change feed    [-n N --since 24h --json]
   networks   summarise networks, RIRs and countries [-n N --json]
   parked     list names that resolve only to parking [--disable --json]
+  private    list or set the private trackers       [--unset]
   shared     list addresses several trackers answer on [-n N --since D --json]
   control    list or set the control names          [--unset]
   sources    list the built-in public tracker lists
@@ -542,6 +543,22 @@ that no longer exists. Import any source directly:
 ./trackerd import --url https://example.com/my-list.txt
 ```
 
+### Private trackers
+
+A private tracker answers a probe with "invalid passkey", which proves it is
+alive, but its announce URL is no use without an account. `--private` tracks it
+like any other name and keeps it off every client list:
+
+```sh
+./trackerd import --file private.txt --private
+./trackerd private                          # list them
+./trackerd private --unset tracker.example.com
+```
+
+Announce paths are public in the API, so write a placeholder where the passkey
+goes: `https://tracker.example.com/announce/passkey`. The mark survives a later
+import of the same name without `--private`.
+
 ## Lists for clients
 
 The lists answer the question a BitTorrent client asks: which announce URLs are
@@ -561,7 +578,7 @@ should land, which is why it is in the nav rather than only in this file.
 | `GET /api/list/{0-100}` | uptime at or above that percentage, still answering |
 | `GET /api/list/udp` | the stable list, UDP only |
 | `GET /api/list/http` | the stable list, HTTP and HTTPS |
-| `GET /api/list/all` | every endpoint on record, dead or alive |
+| `GET /api/list/all` | every endpoint on record, dead or alive, private ones aside |
 
 | Parameter | Default | Effect |
 | --- | --- | --- |

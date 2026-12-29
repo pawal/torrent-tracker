@@ -87,6 +87,8 @@ type Tracker struct {
 	Control bool `json:"control,omitempty"`
 	// Parked marks a name that now resolves only to parking addresses.
 	Parked bool `json:"parked,omitempty"`
+	// Private marks a tracker that needs an account, kept off the client lists.
+	Private bool `json:"private,omitempty"`
 	// Reach is how much of the tracker answers the protocol, as opposed to
 	// LastStatus, which only says whether the name resolves.
 	Reach          Reach      `json:"reach,omitempty"`

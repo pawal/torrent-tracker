@@ -228,6 +228,36 @@ func TestImportEndpointsOnlyLeavesTheRegistryAlone(t *testing.T) {
 	}
 }
 
+// Public lists carry private trackers too, so a later plain import naming the
+// same host must not quietly put it back on the client lists. Only an explicit
+// --unset does.
+func TestImportPrivateSticksUntilUnset(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "t.db")
+	list := filepath.Join(t.TempDir(), "list.txt")
+	if err := os.WriteFile(list, []byte("https://private.example.com/announce/passkey\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run(t, db, "add", "udp://public.example.com:6969/announce")
+
+	if code, out := run(t, db, "import", "--file", list, "--private"); code != 0 {
+		t.Fatalf("import = %d: %s", code, out)
+	}
+	run(t, db, "import", "--file", list)
+	if _, out := run(t, db, "private"); strings.TrimSpace(out) != "private.example.com" {
+		t.Errorf("private = %q, want only private.example.com", out)
+	}
+
+	run(t, db, "private", "--unset", "private.example.com")
+	if _, out := run(t, db, "private"); !strings.Contains(out, "no private trackers") {
+		t.Errorf("after --unset, private = %q", out)
+	}
+
+	run(t, db, "add", "--private", "https://added.example.com/announce/passkey")
+	if _, out := run(t, db, "private"); strings.TrimSpace(out) != "added.example.com" {
+		t.Errorf("after add --private, private = %q", out)
+	}
+}
+
 func TestImportDryRunWritesNothing(t *testing.T) {
 	db := tempDB(t)
 	list := filepath.Join(t.TempDir(), "list.txt")

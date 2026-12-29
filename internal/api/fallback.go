@@ -728,6 +728,9 @@ func dnsLabel(t store.Tracker) string {
 	if t.Parked {
 		out += ", parked"
 	}
+	if t.Private {
+		out += ", private"
+	}
 	if t.BEP34Denies {
 		out += ", denies"
 	}

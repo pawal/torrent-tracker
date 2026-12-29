@@ -64,6 +64,7 @@ func TestListEndpointsExcludesNonTrackers(t *testing.T) {
 	parkedID, _ := newListTracker(t, s, "parked.example.com", base, "udp", 6969, "1.2.3.5")
 	newListTracker(t, s, "gone.example.com", base, "udp", 6969, "1.2.3.6")
 	newListTracker(t, s, "canary.example.com", base, "udp", 6969, "1.2.3.7")
+	newListTracker(t, s, "private.example.com", base, "https", 443, "1.2.3.9")
 	denyID, _ := newListTracker(t, s, "denies.example.com", base, "udp", 6969, "1.2.3.8")
 
 	// A parked domain resolves perfectly and answers nothing, so it would sail
@@ -74,6 +75,11 @@ func TestListEndpointsExcludesNonTrackers(t *testing.T) {
 	// Handing out a URL for a host that published "no trackers here" would be
 	// the loudest possible way of ignoring it.
 	if _, err := s.SetBEP34(ctx, denyID, "BITTORRENT", true, base); err != nil {
+		t.Fatal(err)
+	}
+	// A private tracker answers probes with "invalid passkey", which counts as
+	// live, yet its URL is useless to anyone without an account there.
+	if err := s.SetPrivate(ctx, "private.example.com", true); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RemoveTracker(ctx, "gone.example.com", false, base); err != nil {

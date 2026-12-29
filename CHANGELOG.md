@@ -3,7 +3,9 @@
 Notable changes per release. Versions follow [semantic
 versioning](https://semver.org/).
 
-## Unreleased
+## 1.3.2 — 2026-12-29
+
+Trackers that need an account can now be tracked without being recommended.
 
 ### Added
 
@@ -12,7 +14,8 @@ versioning](https://semver.org/).
 
 ### Upgrading
 
-One migration runs on first start.
+Back up the database first: one migration runs on first start. Nothing to
+change in the unit or the proxy.
 
 ## 1.3.1 — 2026-12-29
 

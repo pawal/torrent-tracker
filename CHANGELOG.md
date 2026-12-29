@@ -3,6 +3,13 @@
 Notable changes per release. Versions follow [semantic
 versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- 43 public trackers in `list.txt`, and 126 private ones in the new
+  `private.txt`, to import with `--private`.
+
 ## 1.3.2 — 2026-12-29
 
 Trackers that need an account can now be tracked without being recommended.

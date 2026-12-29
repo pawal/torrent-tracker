@@ -530,8 +530,8 @@ arrive as one burst.
 
 ## Tracker lists
 
-`list.txt` is the seed list: 326 announce URLs covering 300 unique hostnames,
-merged from the original 2012 list plus three maintained public sources. The 64
+`list.txt` is the seed list: 387 announce URLs covering 343 unique hostnames,
+merged from the original 2012 list plus the maintained public sources. The 64
 names that resolved NXDOMAIN have been dropped; names that merely fail to answer
 (SERVFAIL, timeout) are kept, a broken delegation not being the same as a name
 that no longer exists. Import any source directly:
@@ -550,7 +550,7 @@ alive, but its announce URL is no use without an account. `--private` tracks it
 like any other name and keeps it off every client list:
 
 ```sh
-./trackerd import --file private.txt --private
+./trackerd import --file private.txt --private   # the 126 in this repository
 ./trackerd private                          # list them
 ./trackerd private --unset tracker.example.com
 ```
